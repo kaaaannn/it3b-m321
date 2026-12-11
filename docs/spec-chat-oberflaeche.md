@@ -1,6 +1,6 @@
 # Spezifikation: Chat-Oberfläche
 
-Modul M321. Dieser Teil baut die Oberfläche der Chat-App: Name eintippen, Raum wählen, Verlauf lesen und live mitschreiben, im Browser unter `http://localhost:8080`.
+Modul M321, Bewertung 3. Dieser Teil baut die Oberfläche der Chat-App: Name eintippen, Raum wählen, Verlauf lesen und live mitschreiben, im Browser unter `http://localhost:8080`.
 
 ## Zweck und Abgrenzung
 
