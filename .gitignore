@@ -21,3 +21,7 @@ Claude outputs/
 
 # Umgebungsdatei mit Zugangsdaten. Nur .env.example gehoert ins Repo.
 .env
+
+# Node-Pakete. Die Web-UI braucht kein npm, also entsteht dieser Ordner gar nicht. Steht trotzdem
+# hier, damit er nie aus Versehen eingecheckt wird (Bewertung 3, S8).
+node_modules/

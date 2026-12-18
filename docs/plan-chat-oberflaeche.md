@@ -241,7 +241,23 @@ git tag bewertung-3
 git push origin main --tags
 ```
 
-**Geprüft und korrigiert:** _(wird nach dem Schritt ausgefüllt)_
+**Geprüft und korrigiert:** 18.12.2026. Frischer Klon von `main` (Stand nach Schritt 4, dazu README und `.gitignore`
+aus diesem Schritt) in einem eigenen Ordner, mein Stack dafür mit `docker compose down` angehalten (ohne `-v`, Daten
+blieben). A1: `cp .env.example .env`, `up -d --build`, nur der gateway mit `0.0.0.0:8080->80/tcp`, Startbildschirm
+da. A2: «eins» oben, «drei» unten, mit Absender und `HH:MM`. A3: je drei Nachrichten aus `anna` und `ben`, jede
+überall genau einmal, eigen und fremd richtig. A4: «nur A» nicht in Raum B, nach dem Wechsel einmal da, ohne
+Neuladen, «nach Wechsel» live. A5: nach `restart` 502, dann neu verbunden, «nach1» und «nach2» je einmal, kein
+doppelter Text. A6: kein Alarm, kein `<img>` im Verlauf, 2000 «a» brechen um, bei nur Leerzeichen «Senden» gesperrt.
+A7: Fehlerzeile, Text im Feld, Anzeige «Verbindung weg»; nach `start` gesendet, genau einmal. A8: In PowerShell gibt
+es kein `grep`, darum mit `git ls-files | Select-String -Pattern '(^|/)\.env$|node_modules'` geprüft → kein Treffer.
+A9: `mvn clean test` → Exitcode 0. A10: `docker compose run --rm web-ui-test` → `# pass 5`, `# fail 0`. Bei A3 bis A7
+im Klon wurde der Text per Skript ins Feld geschrieben und über das echte Formular abgeschickt; mit echtem Tippen und
+Klicken waren dieselben Fälle schon in Schritt 3 und 4 geprüft. Danach Klon mit `down -v` entfernt und mein Stack
+wieder gestartet. Fragen: (1) Warum `node_modules/` in `.gitignore`? → Schutz, falls jemand doch `npm install` und
+`git add .` macht; erfüllt S8; kostet nichts – richtig. (2) Warum ein frischer Klon? → gleiche Lage wie bei der
+Bewertung; sonst übersieht man nicht committete Dateien, Variablen, die nur in der eigenen `.env` stehen, und
+lokal gebaute Images – richtig. (3) `8080/tcp` gegen `0.0.0.0:8080->80/tcp`? → ohne Pfeil nur im Netz `chat-net`
+(`expose`), mit Pfeil auf dem Rechner veröffentlicht (`ports`); den chat-service erreicht nur der gateway – richtig.
 
 ---
 

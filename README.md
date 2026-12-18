@@ -27,7 +27,7 @@ Alle Aufgaben werden in **deinem Fork** gelöst. Das Original-Repository bleibt 
 | keycloak | Keycloak | Login (OIDC) |
 | rabbitmq | RabbitMQ | Message Queue zwischen den Services |
 | postgres | PostgreSQL | Speichert den Chat-Verlauf |
-| Web-UI | React | Browser-Client |
+| Web-UI | HTML, CSS, JavaScript (ohne Framework) | Browser-Client, vom gateway ausgeliefert. In `PLANUNG.md` steht noch React; warum es anders gebaut ist, steht in `docs/spec-chat-oberflaeche.md` |
 | Desktop-UI | JavaFX | Zweiter Client gegen dieselbe API |
 
 Alles unterhalb des Gateways läuft in einem internen Docker-Netzwerk und ist von aussen nicht
@@ -50,6 +50,10 @@ erreichbar.
   Live-Zustellung: Vertrag am Stream, Verhalten je Szenario, Queues, Abnahmekriterien.
 - [`docs/plan-live-zustellung.md`](docs/plan-live-zustellung.md) — Umsetzungsplan der
   Live-Zustellung in fünf Schritten, jeder mit Test, eigenem Commit und «Geprüft und korrigiert».
+- [`docs/spec-chat-oberflaeche.md`](docs/spec-chat-oberflaeche.md) — Spezifikation der
+  Chat-Oberfläche: Technologie, Vertrag am gateway, Bildschirme, Verhalten in S1 bis S8, Abnahmekriterien.
+- [`docs/plan-chat-oberflaeche.md`](docs/plan-chat-oberflaeche.md) — Umsetzungsplan der
+  Chat-Oberfläche in fünf Schritten, jeder mit Test, eigenem Commit und «Geprüft und korrigiert».
 - [`CLAUDE.md`](CLAUDE.md) — Codestil-Regeln für dieses Projekt. Gelten auch für dich.
 - `docs/skizze-architektur.heic` — die Handskizze aus dem Unterricht, von der die Planung ausgeht.
 
@@ -75,20 +79,43 @@ Die vollständigen Regeln stehen in [`CLAUDE.md`](CLAUDE.md).
 | `batch-writer` | läuft | Hört auf `chat.persist`, schreibt gebündelt in PostgreSQL, hält Dubletten und Datenbankausfälle aus. Legt die Tabelle `message` selbst an |
 | `postgres` | läuft | Tabellen `room`, `room_member` aus `db/`, Tabelle `message` vom `batch-writer` |
 | `rabbitmq` | läuft | Fanout-Exchange `chat.messages`, Queues `chat.persist`, `chat.dlq` und je laufender chat-service-Instanz eine `chat.live.*` |
-| `gateway` (nginx) | offen | Noch nicht gebaut |
-| `keycloak` | offen | Noch nicht gebaut, Absender steht vorerst im Request-Body |
-| Raumverwaltung | offen | Noch nicht gebaut |
-| Web-UI, Desktop-UI | offen | Noch nicht gebaut |
+| `gateway` (nginx) | läuft | Einziger Dienst mit einem Port auf dem Rechner (8080). Liefert die Web-UI aus `web-ui/` aus und leitet `/api/…` unverändert an den chat-service weiter, den Stream ohne Pufferung. Findet den chat-service nach einem Neustart über den Docker-DNS wieder |
+| Web-UI | läuft | Unter `http://localhost:8080`: Name eintippen, Raum wählen («Allgemein», «Raum B»), Verlauf lesen, senden und live mitlesen. Verbindet sich nach einem Neustart des chat-service selbst neu, ohne doppelte Nachrichten. Pflicht-Tests mit `docker compose run --rm web-ui-test` |
+| `keycloak` | offen | Noch nicht gebaut, der Name wird in der Web-UI eingetippt und steht im Request-Body |
+| Raumverwaltung | offen | Noch nicht gebaut, die Web-UI hat eine feste Raumliste |
+| Desktop-UI | offen | Noch nicht gebaut |
 
-## So startest du den Stack
+## Oberfläche starten
+
+Auf dem Rechner braucht es dafür nur **Docker**, kein Java, kein Node und kein npm.
 
 ```bash
 cp .env.example .env
 docker compose up -d --build
 ```
 
-Kein Dienst veröffentlicht einen Port auf dem Rechner. Gemessen und geprüft wird deshalb **von
-innen**, zum Beispiel so:
+Dann im Browser **http://localhost:8080** öffnen, einen Namen eintippen, einen Raum wählen und
+«Beitreten». Zum Ausprobieren ein zweites Fenster mit einem anderen Namen daneben öffnen: Was in
+einem Fenster gesendet wird, erscheint im anderen sofort.
+
+Nur der `gateway` veröffentlicht einen Port, nämlich 8080. Alle anderen Dienste sind nur im
+internen Netz `chat-net` erreichbar. Prüfen lässt sich das mit `docker compose ps`: In der Spalte
+PORTS steht nur beim gateway `0.0.0.0:8080->80/tcp`.
+
+Die Pflicht-Tests der Oberfläche (fremder Text bleibt Text, keine Doppelten nach einer
+Neuverbindung) laufen mit einem Befehl in einem Node-Container, ebenfalls ohne Installation:
+
+```bash
+docker compose run --rm web-ui-test
+```
+
+Erwartet am Ende: `# pass 5` und `# fail 0`.
+
+## So startest du den Stack
+
+Gestartet wird der Stack wie oben unter «Oberfläche starten». Ausser dem gateway veröffentlicht
+kein Dienst einen Port auf dem Rechner. Gemessen und geprüft wird deshalb **von innen**, zum
+Beispiel so:
 
 ```bash
 docker compose exec postgres psql -U chat -d chat -c "SELECT count(*) FROM message;"
