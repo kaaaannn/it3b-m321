@@ -200,7 +200,21 @@ web-ui-test` weiterhin grün.
 
 **Commit:** `feat(web-ui): Live-Nachrichten, Raumwechsel und Neuverbindung ohne Doppelte`
 
-**Geprüft und korrigiert:** _(wird nach dem Schritt ausgefüllt)_
+**Geprüft und korrigiert:** 18.12.2026, im Chrome mit zwei Fenstern (`anna`, `ben`) über einen Probe-gateway auf
+`127.0.0.1:8081` am laufenden chat-service (danach entfernt). A3: je drei Nachrichten, jede in beiden Fenstern genau
+einmal, nach rund 0,1 s, eigene und fremde richtig. A4 (`ben` als drittes Fenster): in Raum B kam «nur A» nicht an;
+nach dem Wechsel zu «Allgemein» genau einmal, ohne Neuladen; «nach Wechsel» kam live; im Network-Tab wurde jeder
+alte Stream beim Wechsel abgebrochen (`ERR_ABORTED` durch `close()`), nur einer blieb offen. A5: nach `docker compose
+restart chat-service` zeigte `anna` «○ Verbindung weg, verbinde neu …», dann zwei Stream-Versuche mit 502 im
+Abstand von 2 s, dann 200 und «● verbunden»; «nach1» und «nach2» je einmal, kein doppelter Text im Verlauf. A7: bei
+gestopptem chat-service Fehlerzeile, Text im Feld, Anzeige «Verbindung weg»; nach `start` «● verbunden», «Test A7»
+gesendet und in beiden Fenstern genau einmal. `web-ui-test` weiterhin `# pass 5`. Plan unverändert umgesetzt;
+`ladeVerlauf` aus Schritt 3 heisst jetzt `holeVerlauf` und gibt nur noch die Liste zurück, angezeigt wird in
+`ladeVerlaufNachVerbindung`. Fragen: (1) Warum neuer Versuch nur bei `CLOSED`? → sonst doppelte Verbindungen –
+richtig, ergänzt: Bei `CONNECTING` versucht es die EventSource selbst; bei `CLOSED` (Antwort 502) versucht es
+niemand mehr, darum wir. (2) Warum zurückhalten? → ältere Nachrichten landen sonst unten – richtig, ergänzt: das
+verletzt S2 (älteste oben). (3) Wozu `quelle !== aktuelleQuelle`? → sonst mischt sich der alte Raum hinein –
+richtig, ergänzt: das verletzt S4.
 
 ---
 

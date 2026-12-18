@@ -24,6 +24,18 @@ const RAEUME = [
 // So viele Nachrichten laedt der Verlauf (Spezifikation 2.1).
 const VERLAUF_LIMIT = 50;
 
+// Wartezeit nach dem Oeffnen des Streams, bevor der Verlauf geladen wird (Spezifikation S5).
+// Der batch-writer speichert gebuendelt, spaetestens nach 200 ms. Mit 1 s Abstand steht eine
+// Nachricht, die kurz vor dem neuen Stream gesendet wurde, sicher schon in der Datenbank.
+const WARTEZEIT_VOR_VERLAUF_MS = 1000;
+
+// Abstand zwischen zwei Verbindungsversuchen, wenn der Stream ganz aufgegeben hat (Spezifikation S5).
+const WARTEZEIT_NEUVERBINDUNG_MS = 2000;
+
+// Texte der Verbindungsanzeige oben rechts (Spezifikation 3.2).
+const ANZEIGE_VERBUNDEN = "● verbunden";
+const ANZEIGE_GETRENNT = "○ Verbindung weg, verbinde neu …";
+
 // Die zwei Fehlermeldungen beim Senden (Spezifikation 2.1 und S7).
 const MELDUNG_ABGELEHNT = "Nachricht wurde vom Server abgelehnt.";
 const MELDUNG_NICHT_ERREICHBAR = "Server nicht erreichbar. Deine Nachricht ist noch da, versuch es gleich nochmal.";
@@ -42,6 +54,7 @@ const fehlerZeile = document.getElementById("fehlerZeile");
 const sendeFormular = document.getElementById("sendeFormular");
 const nachrichtenFeld = document.getElementById("nachrichtenFeld");
 const sendenKnopf = document.getElementById("sendenKnopf");
+const verbindungsAnzeige = document.getElementById("verbindungsAnzeige");
 
 // Der Zustand dieses Fensters.
 // eigenerName: der eingetippte Name, entscheidet ueber «eigen» oder «fremd».
@@ -51,6 +64,19 @@ const sendenKnopf = document.getElementById("sendenKnopf");
 let eigenerName = "";
 let aktuelleRaumId = RAEUME[0].id;
 const bekannteNachrichtenIds = new Set();
+
+// Der Zustand des Live-Streams (Spezifikation S4 und S5).
+// aktuelleQuelle: die EventSource, die gerade gilt. Jede aeltere ist veraltet, und ihre
+// Ereignisse werden ignoriert. null heisst: kein Stream offen.
+// neuverbindungsTimer: der Timer fuer den naechsten Verbindungsversuch. null heisst: keiner
+// geplant. Es gibt nie zwei gleichzeitig, sonst entstuenden zwei Streams.
+// haltStreamZurueck: true, solange nach dem Verbinden der Verlauf noch nicht geladen ist. In
+// dieser Zeit landen Stream-Nachrichten in zurueckgehalteneNachrichten statt im Verlauf, damit
+// die Reihenfolge stimmt.
+let aktuelleQuelle = null;
+let neuverbindungsTimer = null;
+let haltStreamZurueck = false;
+let zurueckgehalteneNachrichten = [];
 
 // Traegt die Raeume aus der festen Liste in eine Auswahlliste ein. Gebraucht fuer die
 // Auswahl auf dem Start-Bildschirm und die in der Kopfzeile des Chats.
@@ -100,11 +126,13 @@ function zeigeChatBildschirm() {
     nachrichtenFeld.focus();
 }
 
-// Zeigt einen Raum von vorne an: leert den Verlauf und die bekannten ids und laedt dann den
-// Verlauf des Raums. In Schritt 4 kommt hier der Live-Stream dazu.
+// Zeigt einen Raum von vorne an (Spezifikation S2 und S4): schliesst den alten Stream, leert
+// den Verlauf und die bekannten ids und oeffnet den Stream des neuen Raums. Den Verlauf laedt
+// verbindeStream selbst, sobald der Stream steht: erst Stream, dann Verlauf.
 function oeffneRaum(raumId) {
+    schliesseStream();
     leereVerlauf();
-    ladeVerlauf(raumId);
+    verbindeStream(raumId);
 }
 
 // Wird aufgerufen, wenn oben im Chat ein anderer Raum gewaehlt wird (Spezifikation S4).
@@ -120,43 +148,149 @@ function leereVerlauf() {
     bekannteNachrichtenIds.clear();
 }
 
-// Laedt den Verlauf eines Raums mit GET /api/messages und zeigt ihn an (Spezifikation S2).
+// Oeffnet den Live-Stream eines Raums mit EventSource (Spezifikation S3, S5 und S7).
+// EventSource ist im Browser eingebaut: Sie haelt eine Verbindung zu GET /api/stream offen
+// und ruft fuer jede Nachricht, die der Server schickt, onmessage auf.
+function verbindeStream(raumId) {
+    const adresse = "/api/stream?roomId=" + encodeURIComponent(raumId);
+    const quelle = new EventSource(adresse);
+    // Ab jetzt gilt nur noch diese Quelle. Ereignisse aelterer Quellen werden ignoriert.
+    aktuelleQuelle = quelle;
+
+    // Jeder Handler prueft zuerst, ob seine Quelle noch die aktuelle ist. Eine geschlossene
+    // oder ersetzte Quelle kann noch ein letztes Ereignis liefern, das darf nichts mehr anrichten.
+    quelle.onopen = function () {
+        if (quelle !== aktuelleQuelle) {
+            return;
+        }
+        beiStreamOffen(quelle, raumId);
+    };
+    quelle.onmessage = function (ereignis) {
+        if (quelle !== aktuelleQuelle) {
+            return;
+        }
+        beiStreamNachricht(ereignis);
+    };
+    quelle.onerror = function () {
+        if (quelle !== aktuelleQuelle) {
+            return;
+        }
+        beiStreamFehler(quelle, raumId);
+    };
+}
+
+// Der Stream steht (wieder). Ab jetzt werden Stream-Nachrichten zurueckgehalten, und nach
+// einer Sekunde wird der Verlauf geladen. So geht in der Luecke zwischen Abbruch und neuer
+// Verbindung nichts verloren (Spezifikation S5).
+function beiStreamOffen(quelle, raumId) {
+    zeigeVerbindung(ANZEIGE_VERBUNDEN, "verbunden");
+    haltStreamZurueck = true;
+    // setTimeout ruft die Funktion einmal auf, nach der angegebenen Zeit in Millisekunden.
+    setTimeout(function () {
+        ladeVerlaufNachVerbindung(quelle, raumId);
+    }, WARTEZEIT_VOR_VERLAUF_MS);
+}
+
+// Eine Nachricht kam ueber den Stream. event.data ist der JSON-Text der Nachricht.
+// Solange der Verlauf noch laedt, wird sie zurueckgehalten, sonst sofort angezeigt.
+function beiStreamNachricht(ereignis) {
+    const nachricht = JSON.parse(ereignis.data);
+    if (haltStreamZurueck) {
+        zurueckgehalteneNachrichten.push(nachricht);
+        return;
+    }
+    zeigeNachrichtWennNeu(nachricht);
+}
+
+// Der Stream ist abgebrochen (Spezifikation S5 und S7). Bei einem Netzabbruch versucht es die
+// EventSource selbst nochmals. Antwortet der gateway aber mit einem Fehler wie 502, gibt sie
+// ganz auf: readyState ist dann CLOSED. Nur in diesem Fall planen wir selbst einen neuen Versuch.
+function beiStreamFehler(quelle, raumId) {
+    zeigeVerbindung(ANZEIGE_GETRENNT, "getrennt");
+    if (quelle.readyState === EventSource.CLOSED) {
+        planeNeuverbindung(raumId);
+    }
+}
+
+// Plant in 2 s einen neuen Stream fuer den Raum. Ist schon ein Versuch geplant, passiert nichts:
+// Zwei Timer wuerden zwei Streams oeffnen, und jede Nachricht kaeme doppelt herein.
+function planeNeuverbindung(raumId) {
+    if (neuverbindungsTimer !== null) {
+        return;
+    }
+    neuverbindungsTimer = setTimeout(function () {
+        neuverbindungsTimer = null;
+        verbindeStream(raumId);
+    }, WARTEZEIT_NEUVERBINDUNG_MS);
+}
+
+// Schliesst den aktuellen Stream und stoppt einen geplanten Verbindungsversuch (Spezifikation S4).
+// Bliebe der alte Stream offen, kaemen seine Nachrichten weiter an und landeten im neuen Raum.
+function schliesseStream() {
+    if (aktuelleQuelle !== null) {
+        aktuelleQuelle.close();
+        aktuelleQuelle = null;
+    }
+    if (neuverbindungsTimer !== null) {
+        // clearTimeout bricht einen geplanten Aufruf ab, bevor er passiert.
+        clearTimeout(neuverbindungsTimer);
+        neuverbindungsTimer = null;
+    }
+    haltStreamZurueck = false;
+    zurueckgehalteneNachrichten = [];
+}
+
+// Setzt Text und Farbe der Verbindungsanzeige oben rechts.
+function zeigeVerbindung(text, klasse) {
+    verbindungsAnzeige.textContent = text;
+    verbindungsAnzeige.className = "verbindung " + klasse;
+}
+
+// Laedt nach dem (Neu-)Verbinden den Verlauf und fuegt ihn mit den zurueckgehaltenen
+// Stream-Nachrichten zusammen (Spezifikation S2 und S5). Jede Nachricht erscheint genau einmal.
+async function ladeVerlaufNachVerbindung(quelle, raumId) {
+    const verlaufNeuesteZuerst = await holeVerlauf(raumId);
+    // Waehrend wir gewartet haben, kann der Raum gewechselt oder der Stream ersetzt worden sein.
+    // Dann gehoert dieser Verlauf nicht mehr auf den Bildschirm.
+    if (quelle !== aktuelleQuelle) {
+        return;
+    }
+    let verlaufListe = verlaufNeuesteZuerst;
+    if (verlaufListe === null) {
+        zeigeHinweisImVerlauf("Verlauf konnte nicht geladen werden.");
+        verlaufListe = [];
+    }
+    // Ab hier kommen Stream-Nachrichten wieder direkt in den Verlauf.
+    const zurueckgehalten = zurueckgehalteneNachrichten;
+    zurueckgehalteneNachrichten = [];
+    haltStreamZurueck = false;
+
+    const neueNachrichten = fuegeVerlaufUndStreamZusammen(verlaufListe, zurueckgehalten, bekannteNachrichtenIds);
+    for (const nachricht of neueNachrichten) {
+        haengeNachrichtAn(nachricht);
+    }
+    if (bekannteNachrichtenIds.size === 0 && verlaufNeuesteZuerst !== null) {
+        zeigeHinweisImVerlauf("Noch keine Nachrichten");
+    }
+}
+
+// Holt den Verlauf eines Raums mit GET /api/messages. Gibt die Liste zurueck (neueste zuerst)
+// oder null, wenn es nicht geklappt hat.
 // "async" heisst: Die Funktion wartet mit "await" auf den Server, ohne die Seite zu blockieren.
-async function ladeVerlauf(raumId) {
+async function holeVerlauf(raumId) {
     const adresse = "/api/messages?roomId=" + encodeURIComponent(raumId) + "&limit=" + VERLAUF_LIMIT;
     let antwort;
     try {
         antwort = await fetch(adresse);
     } catch (fehler) {
         // fetch scheitert ganz, wenn der gateway gar nicht erreichbar ist.
-        zeigeHinweisImVerlauf("Verlauf konnte nicht geladen werden.");
-        return;
-    }
-    // Waehrend wir gewartet haben, kann der Raum gewechselt worden sein. Dann gehoert diese
-    // Antwort zum alten Raum und darf nicht angezeigt werden.
-    if (raumId !== aktuelleRaumId) {
-        return;
+        return null;
     }
     if (antwort.status !== 200) {
-        zeigeHinweisImVerlauf("Verlauf konnte nicht geladen werden.");
-        return;
+        return null;
     }
     const verlaufNeuesteZuerst = await antwort.json();
-    zeigeVerlauf(verlaufNeuesteZuerst);
-}
-
-// Zeigt den geladenen Verlauf an, aelteste Nachricht oben. Der Server liefert neueste zuerst.
-// fuegeVerlaufUndStreamZusammen dreht die Liste um und laesst nur unbekannte Nachrichten durch.
-// Zurueckgehaltene Stream-Nachrichten gibt es hier noch keine, darum die leere Liste.
-function zeigeVerlauf(verlaufNeuesteZuerst) {
-    const neueNachrichten = fuegeVerlaufUndStreamZusammen(verlaufNeuesteZuerst, [], bekannteNachrichtenIds);
-    if (bekannteNachrichtenIds.size === 0) {
-        zeigeHinweisImVerlauf("Noch keine Nachrichten");
-        return;
-    }
-    for (const nachricht of neueNachrichten) {
-        haengeNachrichtAn(nachricht);
-    }
+    return verlaufNeuesteZuerst;
 }
 
 // Zeigt eine einzelne Nachricht an, aber nur, wenn sie noch nicht im Verlauf steht.
