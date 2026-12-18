@@ -131,6 +131,27 @@ services:
     networks:
       - chat-net
 
+  # Fuehrt die Tests der Oberflaeche aus (Spezifikation Oberflaeche, 5.1). Node laeuft NUR hier
+  # im Container, auf dem Rechner braucht es ausser Docker nichts. Aufruf:
+  #   docker compose run --rm web-ui-test
+  web-ui-test:
+    image: node:24-alpine
+    # Das Profil "test" sorgt dafuer, dass dieser Dienst bei "docker compose up" NICHT mitstartet.
+    # Er laeuft nur, wenn man ihn ausdruecklich mit "docker compose run" aufruft.
+    profiles: ["test"]
+    # Der Ordner web-ui/ wird nur lesbar eingebunden (":ro"): Die Tests sollen den Code pruefen,
+    # nicht veraendern. Ein Bauen braucht es nicht, Node liest die Dateien direkt.
+    volumes:
+      - "./web-ui:/web-ui:ro"
+    working_dir: /web-ui
+    # Kein Netz: Die Tests pruefen nur Logik und brauchen weder den chat-service noch das Internet.
+    network_mode: none
+    # "node --test" sucht selbst alle Dateien, die auf .test.js enden, und fuehrt sie aus.
+    # "--test-reporter=tap" legt das Ausgabeformat fest. Ohne diese Angabe waehlt Node im
+    # Terminal ein anderes Format (ein Info-Zeichen statt "# pass 5") als in einer Datei. Mit TAP
+    # steht am Ende immer "# pass" und "# fail", so wie in der Abnahme (Spezifikation A10).
+    command: ["node", "--test", "--test-reporter=tap"]
+
 volumes:
   postgres-data:
 

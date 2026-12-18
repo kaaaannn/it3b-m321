@@ -109,7 +109,17 @@ zuerst als Test festgehalten. Die Oberfläche in Schritt 3 und 4 ruft dann nur n
 
 **Commit:** `feat(web-ui): Logik in nachrichten.js mit Pflicht-Tests (node --test im Container)`
 
-**Geprüft und korrigiert:** _(wird nach dem Schritt ausgefüllt)_
+**Geprüft und korrigiert:** 18.12.2026. Zuerst die Tests geschrieben, Lauf rot (`ERR_MODULE_NOT_FOUND`, weil
+`nachrichten.js` fehlte). Dann `nachrichten.js`, Lauf grün: `# pass 5`, `# fail 0`. Gegenprobe: `textContent`
+durch `innerHTML` ersetzt → `not ok 1 - S6 …`, zurück → wieder grün. Abweichung vom Auftrag: Im Terminal zeigt
+Node ein anderes Format (`ℹ pass 5` statt `# pass 5`). Darum steht im Dienst `web-ui-test` zusätzlich
+`--test-reporter=tap`, damit die Ausgabe immer zu Spec A10 passt. Fragen: (1) Warum hat das Ersatz-Element
+kein `innerHTML`? → «sonst undefined» – ergänzt: Setzt der Code `innerHTML`, entsteht die Eigenschaft und ist
+nicht mehr `undefined`, der Test wird rot. Hätte das Ersatz-Element von Anfang an `innerHTML: ""`, könnte der
+Test das nicht unterscheiden. (2) Warum `slice()` vor `reverse()`? → sonst wäre die Liste von `app.js`
+umgedreht – richtig, `reverse()` ändert die Liste an Ort und Stelle. (3) Wozu das Profil `test`? → sonst läuft
+er bei `up` immer mit – richtig, ergänzt: er würde bei jedem Start die Tests laufen lassen und als beendeter
+Container in `docker compose ps` stehen.
 
 ---
 
