@@ -61,7 +61,19 @@ chat-service` antwortet `/api/messages` nach ein paar Sekunden wieder, ohne den 
 
 **Commit:** `feat(gateway): nginx liefert web-ui aus und leitet /api an den chat-service weiter`
 
-**Geprüft und korrigiert:** _(wird nach dem Schritt ausgefüllt)_
+**Geprüft und korrigiert:** Erster Start (11.12.2026): gateway startete nicht, «Bind for 127.0.0.1:8080 failed: port
+is already allocated». Ursache: ein anderer lokaler Container (`freqtrade`) belegte 8080, die Antwort
+`{"detail":"Not Found"}` kam von ihm. Gestoppt, kein Fehler im Code. Zusätzlich fehlten in der lokalen `.env` (noch
+von Bewertung 1) die drei `LIVE_*`-Variablen, der chat-service stürzte ab; die Zeilen aus `.env.example` angehängt,
+`.env.example` war schon richtig. Von Hand im Stack, 18.12.2026: `docker compose ps` → nur der gateway mit
+`0.0.0.0:8080->80/tcp`, alle anderen ohne `0.0.0.0:`. `GET /api/messages` über den gateway → JSON, neueste zuerst.
+`curl.exe -N …/api/stream` → `:verbunden`; `POST` aus einem zweiten Fenster («hallo gateway») kam sofort mit
+derselben `id` an. Nach rund 4 Minuten ohne Nachricht kam «nach 2 Minuten» im selben Stream noch an
+(`proxy_read_timeout`). Nach `docker compose restart chat-service` antwortete `/api/messages` wieder, ohne den gateway
+neu zu starten (`resolver` + Variable). Plan und Code unverändert. Fragen: (1) Dienstname direkt hinter
+`proxy_pass`? → nginx behält die alte IP, Anfragen gehen ins Leere, 502, nur ein Neustart des gateway hilft – richtig.
+(2) Ohne `proxy_buffering off`? → zuerst nichts zu sehen – ergänzt: danach mehrere Nachrichten gebündelt, S3 (2 s)
+scheitert. (3) Warum kein CORS? → für den Browser läuft alles über dieselbe Adresse – richtig.
 
 ---
 

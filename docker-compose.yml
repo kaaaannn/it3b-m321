@@ -1,8 +1,8 @@
 # Der ganze Stack der Chat-App: Datenbank, Broker und die zwei eigenen Dienste.
 #
-# Grundregel aus PLANUNG.md: ALLES laeuft im internen Netz chat-net, und KEIN Dienst
-# veroeffentlicht einen Port auf dem Rechner. Darum steht hier nirgends "ports", sondern
-# ueberall "expose".
+# Grundregel aus PLANUNG.md: ALLES laeuft im internen Netz chat-net, und nur EIN Dienst
+# veroeffentlicht einen Port auf dem Rechner: der gateway (8080). Darum steht "ports" nur
+# beim gateway, ueberall sonst "expose".
 #
 # Der Unterschied in einem Satz: "expose" macht einen Port nur im Docker-Netz sichtbar,
 # "ports" veroeffentlicht ihn auf dem Rechner. Gemessen wird deshalb von innen, also mit
@@ -112,6 +112,22 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+    networks:
+      - chat-net
+
+  gateway:
+    build:
+      # Bau-Kontext ist das Wurzelverzeichnis, damit das Dockerfile an gateway/ UND web-ui/
+      # herankommt. Mit gateway/ als Kontext saehe Docker den Ordner web-ui/ gar nicht.
+      context: .
+      dockerfile: gateway/Dockerfile
+    # Der EINZIGE veroeffentlichte Port des ganzen Stacks (Spezifikation Oberflaeche, S1).
+    # Links der Port auf dem Rechner, rechts der Port von nginx im Container.
+    ports:
+      - "8080:80"
+    # Absichtlich OHNE depends_on: nginx fragt bei jeder Anfrage neu beim Docker-DNS nach,
+    # wo der chat-service ist (resolver in gateway/nginx.conf). So startet der gateway auch,
+    # wenn der chat-service noch nicht laeuft, und findet ihn nach einem Neustart wieder.
     networks:
       - chat-net
 
