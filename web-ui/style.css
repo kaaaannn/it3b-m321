@@ -1,0 +1,163 @@
+/*
+  Aussehen der Chat-Oberflaeche (docs/spec-chat-oberflaeche.md, 3.1, 3.2 und S6).
+  Schlicht gehalten: Wichtig ist, dass man eigene und fremde Nachrichten auf einen Blick
+  unterscheidet und dass lange Texte das Layout nicht sprengen.
+*/
+
+/* Grundeinstellungen fuer die ganze Seite. box-sizing sorgt dafuer, dass Rand und Innenabstand
+   in die angegebene Breite eingerechnet werden. */
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #f4f5f7;
+  color: #1f2328;
+}
+
+/* Das Attribut "hidden" blendet einen Bildschirm aus. Weil weiter unten "display: flex" fuer
+   die Bildschirme steht, wuerde dieses sonst gewinnen und der Bildschirm bliebe sichtbar.
+   "!important" sorgt dafuer, dass "hidden" immer Vorrang hat. */
+[hidden] {
+  display: none !important;
+}
+
+/* Bildschirm 1: Start. Eine schmale Karte in der Mitte, die Felder untereinander. */
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 420px;
+  margin: 60px auto;
+  padding: 24px;
+  background: white;
+  border-radius: 8px;
+}
+
+.start h1 {
+  margin-top: 0;
+  text-align: center;
+}
+
+.start small {
+  color: #6a737d;
+  margin-bottom: 10px;
+}
+
+.start button {
+  align-self: flex-end;
+  margin-top: 12px;
+}
+
+/* Bildschirm 2: Chat. Er fuellt das ganze Fenster: oben die Kopfzeile, in der Mitte der
+   Verlauf, der als einziger Teil scrollt, unten Fehlerzeile und Eingabe. */
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* Kopfzeile mit Raumauswahl, Name und Verbindungsanzeige. */
+.kopf {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 10px 16px;
+  background: white;
+  border-bottom: 1px solid #d0d7de;
+}
+
+/* Die Verbindungsanzeige steht ganz rechts. Die Farbe setzt app.js ab Schritt 4 ueber die
+   Klassen "verbunden" und "getrennt". */
+.verbindung {
+  margin-left: auto;
+}
+
+.verbindung.verbunden {
+  color: #1a7f37;
+}
+
+.verbindung.getrennt {
+  color: #bc4c00;
+}
+
+/* Der Verlauf: Nachrichten untereinander. overflow-y: auto gibt ihm eine eigene Scrollleiste,
+   damit Kopfzeile und Eingabe immer sichtbar bleiben. */
+.verlauf {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+/* Hinweis im leeren Verlauf, zum Beispiel «Noch keine Nachrichten». */
+.hinweis {
+  color: #6a737d;
+  text-align: center;
+}
+
+/* Eine Nachrichtenblase (Spezifikation S6). max-width begrenzt die Breite auf 70 % des
+   Verlaufs. overflow-wrap: anywhere erlaubt dem Browser, auch mitten in einem Wort umzubrechen.
+   Ohne das wuerden 2000 Zeichen ohne Leerzeichen die Blase ueber den Rand hinaus schieben. */
+.nachricht {
+  max-width: 70%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+/* Eigene Nachrichten rechts und blau, fremde links und grau (Spezifikation S3). */
+.nachricht.eigen {
+  align-self: flex-end;
+  background: #cfe3ff;
+}
+
+.nachricht.fremd {
+  align-self: flex-start;
+  background: #e4e6e9;
+}
+
+/* Kopfzeile der Blase: «Absender · HH:MM», kleiner und blasser als der Text. */
+.nachricht .kopfzeile {
+  font-size: 0.8em;
+  color: #57606a;
+  margin-bottom: 2px;
+}
+
+/* white-space: pre-wrap behaelt mehrere Leerzeichen bei und bricht trotzdem um. */
+.nachricht .text {
+  white-space: pre-wrap;
+}
+
+/* Fehlerzeile ueber dem Eingabefeld (Spezifikation S7): rot, damit man sie sofort sieht. */
+.fehler {
+  margin: 0;
+  padding: 8px 16px;
+  background: #ffebe9;
+  color: #cf222e;
+}
+
+/* Eingabe unten: das Textfeld nimmt den ganzen Platz, der Knopf steht rechts daneben. */
+.eingabe {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  background: white;
+  border-top: 1px solid #d0d7de;
+}
+
+.eingabe input {
+  flex: 1;
+}
+
+/* Felder und Knoepfe etwas groesser, damit man sie gut trifft. */
+input,
+select,
+button {
+  font: inherit;
+  padding: 6px 10px;
+}

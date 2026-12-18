@@ -1,15 +1,69 @@
 <!DOCTYPE html>
 <!--
-  Platzhalter aus Schritt 1 des Plans (docs/plan-chat-oberflaeche.md).
-  Er zeigt nur, dass der gateway die Dateien aus web-ui/ ausliefert.
-  In Schritt 3 wird er durch den Start- und den Chat-Bildschirm ersetzt.
+  Die einzige Seite der Chat-Oberflaeche (docs/spec-chat-oberflaeche.md, 3.1 und 3.2).
+  Sie hat zwei Bildschirme: Start (Name und Raum) und Chat. Beide stehen schon hier im HTML.
+  app.js blendet mit dem Attribut "hidden" immer genau einen davon aus. So wechselt die Seite
+  den Bildschirm, ohne neu zu laden.
 -->
 <html lang="de">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Chat M321</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <p>Chat M321 – Oberfläche folgt</p>
+
+  <!--
+    Bildschirm 1: Start (Spezifikation 3.1).
+    Ein <form>, damit Enter im Namensfeld von selbst wie «Beitreten» wirkt. Ist der Knopf
+    gesperrt (disabled), tut Enter nichts.
+  -->
+  <form id="startBildschirm" class="start">
+    <h1>Chat M321</h1>
+
+    <label for="namensFeld">Dein Name</label>
+    <!-- maxlength="100", weil die Spalte sender in der Datenbank VARCHAR(100) ist (Spezifikation 2.1). -->
+    <input id="namensFeld" type="text" maxlength="100" autocomplete="off" autofocus>
+    <small>höchstens 100 Zeichen</small>
+
+    <label for="startRaumAuswahl">Raum</label>
+    <!-- Die Räume trägt app.js aus seiner festen Liste ein. -->
+    <select id="startRaumAuswahl"></select>
+
+    <button id="beitretenKnopf" type="submit" disabled>Beitreten</button>
+  </form>
+
+  <!-- Bildschirm 2: Chat (Spezifikation 3.2). Am Anfang ausgeblendet. -->
+  <main id="chatBildschirm" class="chat" hidden>
+
+    <!-- Kopfzeile: Raum wechseln, eigener Name und Zustand der Live-Verbindung. -->
+    <header class="kopf">
+      <label>Raum:
+        <select id="chatRaumAuswahl"></select>
+      </label>
+      <span>Name: <strong id="eigenerNameAnzeige"></strong></span>
+      <!-- Zeigt ab Schritt 4 «● verbunden» oder «○ Verbindung weg, verbinde neu …». -->
+      <span id="verbindungsAnzeige" class="verbindung"></span>
+    </header>
+
+    <!-- Der Verlauf: älteste Nachricht oben, neueste unten. -->
+    <section id="verlauf" class="verlauf" aria-live="polite"></section>
+
+    <!-- Fehlerzeile: nur sichtbar, wenn beim Senden etwas schiefgeht (Spezifikation S7). -->
+    <p id="fehlerZeile" class="fehler" hidden></p>
+
+    <!-- Ein <form>, damit Enter im Eingabefeld wie «Senden» wirkt. -->
+    <form id="sendeFormular" class="eingabe">
+      <input id="nachrichtenFeld" type="text" placeholder="Nachricht schreiben …" autocomplete="off">
+      <button id="sendenKnopf" type="submit" disabled>Senden</button>
+    </form>
+  </main>
+
+  <!--
+    type="module" erlaubt in app.js das "import" aus nachrichten.js. Ein Modul-Skript läuft
+    erst, wenn die ganze Seite gelesen ist. Darum findet app.js alle Elemente oben schon vor.
+  -->
+  <script type="module" src="app.js"></script>
 </body>
 </html>

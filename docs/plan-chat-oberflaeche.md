@@ -155,7 +155,21 @@ Fenster 2 erst nach Raumwechsel hin und zurück (Live folgt in Schritt 4). A7 oh
 
 **Commit:** `feat(web-ui): Start- und Chat-Bildschirm, Verlauf laden, Nachrichten senden`
 
-**Geprüft und korrigiert:** _(wird nach dem Schritt ausgefüllt)_
+**Geprüft und korrigiert:** 18.12.2026, im Chrome über einen Probe-gateway auf `127.0.0.1:8081` am laufenden
+chat-service (danach wieder entfernt). «Beitreten» gesperrt bei leerem Namen und bei nur Leerzeichen, Enter tritt
+bei. S2: Verlauf älteste oben, mit Absender und `HH:MM`. S3 ohne Live: eigene rechts blau, fremde links grau. S6:
+`<img src=x onerror=alert(1)>` steht als Text da, kein `<img>` im Verlauf; ein Text aus über 2000 «a» bricht um,
+keine waagrechte Scrollleiste; leer und nur Leerzeichen: «Senden» gesperrt, kein `POST` im Network-Tab. S7:
+`docker compose stop chat-service` → 502, Fehlerzeile «Server nicht erreichbar …», «Test S7» bleibt im Feld; nach
+`start` gesendet, genau einmal im Verlauf, Feld leer, Fehlerzeile weg. Beobachtung: Bei gestopptem chat-service
+kommt die 502 erst nach rund 4 s, weil der Docker-DNS so lange braucht, bis er «nicht gefunden» meldet; S7 verlangt
+keine Zeitgrenze. Raumwechsel ohne Neuladen: Raum B zeigt «Noch keine Nachrichten», zurück zu «Allgemein» wieder der
+Verlauf. `web-ui-test` weiterhin `# pass 5`. Ergänzt gegenüber dem Auftrag: Eine späte Antwort (Verlauf oder
+gesendete Nachricht) für einen inzwischen gewechselten Raum wird nicht angezeigt. Fragen: (1) Wozu
+`preventDefault()`? → sonst lädt das `<form>` die Seite neu, Name und Verlauf sind weg, das laufende `fetch` bricht
+ab – richtig. (2) Wann greift `raumId !== aktuelleRaumId`? → Raumwechsel während eines laufenden `fetch` – richtig,
+ergänzt: Der alte Verlauf würde nicht überschrieben, sondern angehängt und mit dem neuen Raum gemischt (S4). (3)
+Warum das Feld nur bei 202 leeren? → sonst wäre der Text bei 502 weg, S7 verlangt ihn im Feld – richtig.
 
 ---
 
